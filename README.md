@@ -35,6 +35,9 @@ gpg --armor --output my.key.pub --export genzouw
 # Public key acquisition (for customers)
 gpg --import my.key.pub
 
+# Public key acquisition from a keyserver (there is no default keyserver, so specify one)
+gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys <KEY_ID>
+
 # Encryption (for customers)
 echo 'My name is Genzo' > text.txt
 gpg --encrypt --recipient 'genzouw' text.txt
