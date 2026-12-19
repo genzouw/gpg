@@ -49,7 +49,7 @@ gpg -o text.txt --decrypt text.txt.gpg
 > **Note:** The container runs as a non-root user (UID/GID `1000`) by default. Passing `-u "$(id -u):$(id -g)"` avoids permission errors on hosts whose UID/GID is not `1000`. If you already have a `$PWD/.gnupg` directory created by an older root-based image, change its ownership before running:
 >
 > ```bash
-> chown -R "$(id -u):$(id -g)" "$PWD/.gnupg"
+> sudo chown -R "$(id -u):$(id -g)" "$PWD/.gnupg"
 > ```
 
 ## Relase Note
