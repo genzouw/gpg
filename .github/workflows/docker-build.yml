@@ -34,3 +34,7 @@ jobs:
         run: docker build --pull -t gpg:ci .
       - name: gpg --version
         run: docker run --rm gpg:ci --version
+      - name: verify non-root user and workdir write
+        run: |
+          test "$(docker run --rm --entrypoint id gpg:ci -u)" = "1000"
+          docker run --rm gpg:ci --list-keys
