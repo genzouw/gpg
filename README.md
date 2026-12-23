@@ -72,17 +72,27 @@ sudo chown -R "$(id -u):$(id -g)" "$PWD/.gnupg"
 # Remove a lock file left by a finished container
 rm -f "$PWD/.gnupg/public-keys.d/pubring.db.lock"
 
-# Public keys, trust settings and private keys. Enter the passphrase when asked.
+# Public keys, trust settings, private keys and revocation certificates. Enter the passphrase when asked.
 docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id -u),gid=$(id -g),mode=700" -v "$PWD:/workdir" -v "$HOME/.gnupg-docker:/gnupg" -e GNUPGHOME=/gnupg --entrypoint sh genzouw/gpg -c '
   set -e -o pipefail
   export GPG_TTY="$(tty)"
   gpg --homedir /workdir/.gnupg --export | gpg --import
   gpg --homedir /workdir/.gnupg --export-ownertrust | gpg --import-ownertrust
   gpg --homedir /workdir/.gnupg --export-secret-keys | gpg --import
+
+  mkdir -p -m 700 /gnupg/openpgp-revocs.d
+  for f in /workdir/.gnupg/openpgp-revocs.d/*.rev; do
+    if [ -e "$f" ]; then cp -p "$f" /gnupg/openpgp-revocs.d/; fi
+  done
+
+  # Check that every secret key in the old keyring is also in the new one
+  fprs=$(gpg --homedir /workdir/.gnupg --with-colons --list-secret-keys | awk -F: "/^fpr:/ {print \$10}")
+  for fpr in $fprs; do gpg --list-secret-keys "$fpr" > /dev/null; done
+  [ -n "$fprs" ] && echo "Migration completed."
 '
 ```
 
-After confirming that your keys are listed by `gpg --list-secret-keys`, delete the old `$PWD/.gnupg`.
+Configuration files such as `gpg.conf` are not copied. If you have any in `$PWD/.gnupg`, copy them to `$HOME/.gnupg-docker`. Delete the old `$PWD/.gnupg` only after the command above prints `Migration completed.`
 
 ## Relase Note
 
