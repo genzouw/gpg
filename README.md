@@ -78,7 +78,9 @@ docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id 
   export GPG_TTY="$(tty)"
   gpg --homedir /workdir/.gnupg --export | gpg --import
   gpg --homedir /workdir/.gnupg --export-ownertrust | gpg --import-ownertrust
-  fprs=$(gpg --homedir /workdir/.gnupg --with-colons --list-secret-keys | awk -F: "/^fpr:/ {print \$10}")
+  # Fingerprints of keys and subkeys whose secret part is available (field 15 is "#" if it is missing)
+  has_secret="/^(sec|ssb):/ {ok = (\$15 != \"#\")} /^fpr:/ && ok {print \$10}"
+  fprs=$(gpg --homedir /workdir/.gnupg --with-colons --list-secret-keys | awk -F: "$has_secret")
   if [ -n "$fprs" ]; then
     gpg --homedir /workdir/.gnupg --export-secret-keys | gpg --import
   fi
@@ -89,7 +91,10 @@ docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id 
   done
 
   # Check that every secret key in the old keyring is also in the new one
-  for fpr in $fprs; do gpg --list-secret-keys "$fpr" > /dev/null; done
+  new_fprs=$(gpg --with-colons --list-secret-keys | awk -F: "$has_secret")
+  for fpr in $fprs; do
+    echo "$new_fprs" | grep -qxF "$fpr" || { echo "Secret key not migrated: $fpr" >&2; exit 1; }
+  done
   echo "Migration completed."
 '
 ```
