@@ -82,7 +82,11 @@ docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id 
   has_secret="/^(sec|ssb):/ {ok = (\$15 != \"#\")} /^fpr:/ && ok {print \$10}"
   fprs=$(gpg --homedir /workdir/.gnupg --with-colons --list-secret-keys | awk -F: "$has_secret")
   if [ -n "$fprs" ]; then
-    gpg --homedir /workdir/.gnupg --export-secret-keys | gpg --import
+    # Export to a file on the tmpfs first, so that passphrase prompts of export and import never overlap
+    secret="/run/user/$(id -u)/secret.gpg"
+    gpg --homedir /workdir/.gnupg --output "$secret" --export-secret-keys
+    gpg --import "$secret"
+    rm -f "$secret"
   fi
 
   mkdir -p -m 700 /gnupg/openpgp-revocs.d
