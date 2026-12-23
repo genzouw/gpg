@@ -22,12 +22,20 @@ Docker image that give `gpg` command.
 
 ## Usage
 
+Keys are stored in `$HOME/.gnupg-docker` on the host, separately from your working files (mounted from the current directory).
+
 ```bash
-# It is convenient to create an alias
-alias gpg='docker run -it --rm -u "$(id -u):$(id -g)" -v "$PWD:/workdir" -e GNUPGHOME=/workdir/.gnupg genzouw/gpg'
+# Create the keyring directory first. If it does not exist, Docker on Linux creates it as root.
+mkdir -p -m 700 "$HOME/.gnupg-docker"
+
+# It is convenient to create aliases.
+# gpg     : for commands that do not prompt (standard input can be piped)
+# gpg-tty : for commands that prompt for input, such as a passphrase or a confirmation
+alias gpg='docker run -i --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id -u),gid=$(id -g),mode=700" -v "$PWD:/workdir" -v "$HOME/.gnupg-docker:/gnupg" -e GNUPGHOME=/gnupg genzouw/gpg'
+alias gpg-tty='docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id -u),gid=$(id -g),mode=700" -v "$PWD:/workdir" -v "$HOME/.gnupg-docker:/gnupg" -e GNUPGHOME=/gnupg genzouw/gpg'
 
 # Generate public and private keys
-gpg --gen-key
+gpg-tty --gen-key
 
 # Public key output
 gpg --armor --output my.key.pub --export genzouw
@@ -38,19 +46,40 @@ gpg --import my.key.pub
 # Public key acquisition from a keyserver (there is no default keyserver, so specify one)
 gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys <KEY_ID>
 
-# Encryption (for customers)
+# Encryption (for customers). gpg asks for confirmation if the imported key is not trusted yet.
 echo 'My name is Genzo' > text.txt
-gpg --encrypt --recipient 'genzouw' text.txt
+gpg-tty --encrypt --recipient 'genzouw' text.txt
 
 # Decryption
-gpg -o text.txt --decrypt text.txt.gpg
+gpg-tty -o text.txt --decrypt text.txt.gpg
+
+# Encryption of standard input (with a key you generated yourself)
+echo 'My name is Genzo' | gpg --armor --encrypt --recipient 'genzouw'
 ```
 
-> **Note:** The container runs as a non-root user (UID/GID `1000`) by default. Passing `-u "$(id -u):$(id -g)"` avoids permission errors on hosts whose UID/GID is not `1000`. If you already have a `$PWD/.gnupg` directory created by an older root-based image, change its ownership before running:
->
-> ```bash
-> sudo chown -R "$(id -u):$(id -g)" "$PWD/.gnupg"
-> ```
+> **Note:** The container runs as a non-root user. `-u "$(id -u):$(id -g)"` makes the files it creates owned by your host user. `--tmpfs` keeps the `gpg-agent` sockets out of the mounted directory, where Docker Desktop for Mac may fail to reuse them.
+
+### Migrating from `$PWD/.gnupg`
+
+Earlier versions of this README stored keys in `.gnupg` under the current directory. To move them, run the following in each directory that has one.
+
+If `gpg` keeps printing `waiting for lock`, a finished container left a lock file behind. Make sure no `gpg` container is running, then delete `$PWD/.gnupg/public-keys.d/pubring.db.lock`.
+
+```bash
+# Only if the files were created by an older root-based image
+sudo chown -R "$(id -u):$(id -g)" "$PWD/.gnupg"
+
+# Public keys and trust settings
+gpg --homedir /workdir/.gnupg --export | gpg --import
+gpg --homedir /workdir/.gnupg --export-ownertrust | gpg --import-ownertrust
+
+# Private keys. The exported file contains your private keys, so delete it after importing.
+gpg-tty --homedir /workdir/.gnupg --armor --output secret.key.asc --export-secret-keys
+gpg-tty --import secret.key.asc
+rm secret.key.asc
+```
+
+After confirming that your keys are listed by `gpg --list-secret-keys`, delete the old `$PWD/.gnupg`.
 
 ## Relase Note
 
