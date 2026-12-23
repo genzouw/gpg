@@ -10,11 +10,11 @@
 
 Docker image that give `gpg` command.
 
-*Please contact me anytime if you have a problem or request! My information is posted at the bottom of this document.*
+_Please contact me anytime if you have a problem or request! My information is posted at the bottom of this document._
 
 ## Requirements
 
-* [Docker](https://www.docker.com/)
+- [Docker](https://www.docker.com/)
 
 ## Installation
 
@@ -78,7 +78,10 @@ docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id 
   export GPG_TTY="$(tty)"
   gpg --homedir /workdir/.gnupg --export | gpg --import
   gpg --homedir /workdir/.gnupg --export-ownertrust | gpg --import-ownertrust
-  gpg --homedir /workdir/.gnupg --export-secret-keys | gpg --import
+  fprs=$(gpg --homedir /workdir/.gnupg --with-colons --list-secret-keys | awk -F: "/^fpr:/ {print \$10}")
+  if [ -n "$fprs" ]; then
+    gpg --homedir /workdir/.gnupg --export-secret-keys | gpg --import
+  fi
 
   mkdir -p -m 700 /gnupg/openpgp-revocs.d
   for f in /workdir/.gnupg/openpgp-revocs.d/*.rev; do
@@ -86,9 +89,8 @@ docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id 
   done
 
   # Check that every secret key in the old keyring is also in the new one
-  fprs=$(gpg --homedir /workdir/.gnupg --with-colons --list-secret-keys | awk -F: "/^fpr:/ {print \$10}")
   for fpr in $fprs; do gpg --list-secret-keys "$fpr" > /dev/null; done
-  [ -n "$fprs" ] && echo "Migration completed."
+  echo "Migration completed."
 '
 ```
 
@@ -96,9 +98,9 @@ Configuration files such as `gpg.conf` are not copied. If you have any in `$PWD/
 
 ## Relase Note
 
-|date      |version|note          |
-|---       |---    |---           |
-|2020-05-14|0.1    |first release.|
+| date       | version | note           |
+| ---------- | ------- | -------------- |
+| 2020-05-14 | 0.1     | first release. |
 
 ## License
 
@@ -114,7 +116,7 @@ File a [Github issue](https://github.com/genzouw/gpg/issues), send an email to [
 
 [genzouw](https://genzouw.com)
 
-* Twitter   : @genzouw ( https://twitter.com/genzouw )
-* Facebook  : genzouw ( https://www.facebook.com/genzouw )
-* LinkedIn  : genzouw ( https://www.linkedin.com/in/genzouw/ )
-* Gmail     : genzouw@gmail.com
+- Twitter : @genzouw ( https://twitter.com/genzouw )
+- Facebook : genzouw ( https://www.facebook.com/genzouw )
+- LinkedIn : genzouw ( https://www.linkedin.com/in/genzouw/ )
+- Gmail : genzouw@gmail.com
