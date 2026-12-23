@@ -63,20 +63,23 @@ echo 'My name is Genzo' | gpg --armor --encrypt --recipient 'genzouw'
 
 Earlier versions of this README stored keys in `.gnupg` under the current directory. To move them, run the following in each directory that has one.
 
-If `gpg` keeps printing `waiting for lock`, a finished container left a lock file behind. Make sure no `gpg` container is running, then delete `$PWD/.gnupg/public-keys.d/pubring.db.lock`.
+The migration runs in a single container. With the `keyboxd` keyring format (`.gnupg/public-keys.d/pubring.db`), a container that exits can leave a lock file behind, and the next container stops at `waiting for lock`. Make sure no `gpg` container is using the directory before you start.
 
 ```bash
 # Only if the files were created by an older root-based image
 sudo chown -R "$(id -u):$(id -g)" "$PWD/.gnupg"
 
-# Public keys and trust settings
-gpg --homedir /workdir/.gnupg --export | gpg --import
-gpg --homedir /workdir/.gnupg --export-ownertrust | gpg --import-ownertrust
+# Remove a lock file left by a finished container
+rm -f "$PWD/.gnupg/public-keys.d/pubring.db.lock"
 
-# Private keys. The exported file contains your private keys, so delete it after importing.
-gpg-tty --homedir /workdir/.gnupg --armor --output secret.key.asc --export-secret-keys
-gpg-tty --import secret.key.asc
-rm secret.key.asc
+# Public keys, trust settings and private keys. Enter the passphrase when asked.
+docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id -u),gid=$(id -g),mode=700" -v "$PWD:/workdir" -v "$HOME/.gnupg-docker:/gnupg" -e GNUPGHOME=/gnupg --entrypoint sh genzouw/gpg -c '
+  set -e -o pipefail
+  export GPG_TTY="$(tty)"
+  gpg --homedir /workdir/.gnupg --export | gpg --import
+  gpg --homedir /workdir/.gnupg --export-ownertrust | gpg --import-ownertrust
+  gpg --homedir /workdir/.gnupg --export-secret-keys | gpg --import
+'
 ```
 
 After confirming that your keys are listed by `gpg --list-secret-keys`, delete the old `$PWD/.gnupg`.
