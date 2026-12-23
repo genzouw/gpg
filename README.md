@@ -76,16 +76,18 @@ rm -f "$PWD/.gnupg/public-keys.d/pubring.db.lock"
 docker run -it --rm -u "$(id -u):$(id -g)" --tmpfs "/run/user/$(id -u):uid=$(id -u),gid=$(id -g),mode=700" -v "$PWD:/workdir" -v "$HOME/.gnupg-docker:/gnupg" -e GNUPGHOME=/gnupg --entrypoint sh genzouw/gpg -c '
   set -e -o pipefail
   export GPG_TTY="$(tty)"
+  # Point GNUPGHOME at the old keyring. With only --homedir, GnuPG 2.2 cannot connect to gpg-agent.
+  old_gpg() { GNUPGHOME=/workdir/.gnupg gpg "$@"; }
   # backup and restore keep data that a plain export drops, such as local signatures (--lsign-key)
-  gpg --homedir /workdir/.gnupg --export-options backup --export | gpg --import-options restore --import
-  gpg --homedir /workdir/.gnupg --export-ownertrust | gpg --import-ownertrust
+  old_gpg --export-options backup --export | gpg --import-options restore --import
+  old_gpg --export-ownertrust | gpg --import-ownertrust
   # Fingerprints of keys and subkeys whose secret part is available (field 15 is "#" if it is missing)
   has_secret="/^(sec|ssb):/ {ok = (\$15 != \"#\")} /^fpr:/ && ok {print \$10}"
-  fprs=$(gpg --homedir /workdir/.gnupg --with-colons --list-secret-keys | awk -F: "$has_secret")
+  fprs=$(old_gpg --with-colons --list-secret-keys | awk -F: "$has_secret")
   if [ -n "$fprs" ]; then
     # Export to a file on the tmpfs first, so that passphrase prompts of export and import never overlap
     secret="/run/user/$(id -u)/secret.gpg"
-    gpg --homedir /workdir/.gnupg --output "$secret" --export-secret-keys
+    old_gpg --output "$secret" --export-secret-keys
     gpg --import "$secret"
     rm -f "$secret"
   fi
